@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="es-DO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi biblioteca – InvestigIA</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/estilos.css">
+<script src="/static/comun.js"></script>
+</head>
+<body>
+<header>
+  <h1>InvestigIA</h1>
+  <p class="lema">Mi biblioteca</p>
+  <nav class="principal" aria-label="Principal">
+    <ul>
+      <li><a href="/">Buscar</a></li>
+      <li><a href="/biblioteca" aria-current="page">Mi biblioteca</a></li>
+      <li><a href="/asistente">Asistente IA</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main>
+  <section aria-labelledby="titulo-colecciones">
+    <h2 id="titulo-colecciones">Colecciones</h2>
+    <p>Las colecciones son carpetas temáticas. Una investigación puede estar en varias.</p>
+    <form id="form-coleccion">
+      <label for="nombre-coleccion">Nombre de la nueva colección</label>
+      <div class="fila">
+        <input type="text" id="nombre-coleccion" maxlength="100" required autocomplete="off">
+        <button type="submit">Crear colección</button>
+      </div>
+    </form>
+    <p>
+      <label for="filtro">Mostrar</label>
+      <select id="filtro">
+        <option value="">Todas las investigaciones</option>
+      </select>
+    </p>
+    <p><button type="button" id="borrar-coleccion" class="secundario" hidden>Borrar esta colección</button></p>
+  </section>
+
+  <section aria-labelledby="titulo-guardadas">
+    <h2 id="titulo-guardadas" tabindex="-1">Investigaciones guardadas</h2>
+    <p id="vacio" hidden>Todavía no hay investigaciones aquí. En la página Buscar, usa el botón «Guardar en mi biblioteca».</p>
+    <ol id="lista" class="resultados"></ol>
+  </section>
+
+  <section aria-labelledby="titulo-referencias">
+    <h2 id="titulo-referencias">Referencias en APA 7</h2>
+    <p>Ordenadas alfabéticamente. Se generan automáticamente: revísalas antes de entregar un trabajo,
+      sobre todo las mayúsculas de los títulos, los apellidos compuestos y los datos que falten.</p>
+    <ul id="referencias" class="referencias"></ul>
+    <div class="acciones">
+      <button type="button" id="copiar">Copiar las referencias</button>
+      <a id="descargar-rtf" class="boton" href="/api/library/referencias?formato=rtf" download>Descargar para Word (RTF)</a>
+      <a id="descargar-txt" class="boton" href="/api/library/referencias?formato=txt" download>Descargar en texto simple (TXT)</a>
+    </div>
+  </section>
+
+  <section aria-label="Configuración">
+    <details>
+      <summary>Configuración</summary>
+      <p>
+        <input type="checkbox" id="contraste">
+        <label for="contraste" style="display:inline;font-weight:normal">Alto contraste</label>
+      </p>
+      <p>
+        <label for="tamano">Tamaño del texto</label>
+        <select id="tamano">
+          <option value="100">Normal (100 %)</option>
+          <option value="150">Grande (150 %)</option>
+          <option value="200">Muy grande (200 %)</option>
+        </select>
+      </p>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <p>Tu biblioteca es privada: solo tú la ves cuando entras con tu cuenta. Versión 0.8.</p>
+</footer>
+
+<div id="anuncio" aria-live="polite" aria-atomic="true" class="solo-lector"></div>
+<div id="alerta" role="alert" class="solo-lector"></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var anunciar = IA.anunciar, dato = IA.dato, enlace = IA.enlace, numero = IA.numero;
+
+  var estado = { colecciones: [], guardadas: [], filtro: "" };
+  var filtro = $("filtro"), lista = $("lista"), titulo = $("titulo-guardadas");
+
+  function nombreColeccion(id) {
+    var c = estado.colecciones.find(function (c) { return String(c.id) === String(id); });
+    return c ? c.nombre : "";
+  }
+
+  function plural(n, uno, varios) { return numero(n) + " " + (n === 1 ? uno : varios); }
+
+  // ---------- Colecciones ----------
+
+  function cargarColecciones() {
+    return IA.api("/api/collections").then(function (colecciones) {
+      estado.colecciones = colecciones;
+      // Si la colección elegida ya no existe, volvemos a "Todas".
+      if (estado.filtro && !nombreColeccion(estado.filtro)) estado.filtro = "";
+      actualizarFiltro();
+    });
+  }
+
+  function actualizarFiltro() {
+    filtro.textContent = "";
+    var todas = document.createElement("option");
+    todas.value = "";
+    todas.textContent = "Todas las investigaciones";
+    filtro.appendChild(todas);
+    estado.colecciones.forEach(function (c) {
+      var opcion = document.createElement("option");
+      opcion.value = c.id;
+      opcion.textContent = "Colección «" + c.nombre + "» (" + plural(c.cantidad, "investigación", "investigaciones") + ")";
+      filtro.appendChild(opcion);
+    });
+    filtro.value = estado.filtro;
+    var borrar = $("borrar-coleccion");
+    borrar.hidden = !estado.filtro;
+    if (estado.filtro) borrar.textContent = "Borrar la colección «" + nombreColeccion(estado.filtro) + "»";
+    // Las descargas usan el mismo filtro que la lista.
+    var extra = estado.filtro ? "&coleccion=" + estado.filtro : "";
+    $("descargar-rtf").href = "/api/library/referencias?formato=rtf" + extra;
+    $("descargar-txt").href = "/api/library/referencias?formato=txt" + extra;
+  }
+
+  $("form-coleccion").addEventListener("submit", function (evento) {
+    evento.preventDefault();
+    var campo = $("nombre-coleccion");
+    var nombre = campo.value.trim();
+    if (!nombre) {
+      anunciar("Escribe un nombre para la colección.", true);
+      return;
+    }
+    IA.api("/api/collections", { method: "POST", datos: { nombre: nombre } })
+      .then(function (nueva) {
+        campo.value = "";
+        return cargarColecciones().then(mostrarLista).then(function () {
+          anunciar("Colección «" + nueva.nombre + "» creada. Ya puedes agregarle investigaciones.");
+        });
+      })
+      .catch(function (error) { anunciar(error.message, true); });
+  });
+
+  filtro.addEventListener("change", function () {
+    estado.filtro = filtro.value;
+    actualizarFiltro();
+    cargarGuardadas().then(function () {
+      var cuantas = plural(estado.guardadas.length, "investigación", "investigaciones");
+      anunciar(estado.filtro
+        ? "Mostrando " + cuantas + " de la colección «" + nombreColeccion(estado.filtro) + "»."
+        : "Mostrando todas: " + cuantas + ".");
+    });
+  });
+
+  $("borrar-coleccion").addEventListener("click", function () {
+    var nombre = nombreColeccion(estado.filtro);
+    if (!window.confirm("¿Borrar la colección «" + nombre + "»? Las investigaciones seguirán en tu biblioteca.")) return;
+    IA.api("/api/collections/" + estado.filtro, { method: "DELETE" })
+      .then(function () {
+        estado.filtro = "";
+        return cargarColecciones().then(cargarGuardadas);
+      })
+      .then(function () {
+        filtro.focus();
+        anunciar("Colección «" + nombre + "» borrada. Mostrando todas las investigaciones.");
+      })
+      .catch(function (error) { anunciar(error.message, true); });
+  });
+
+  // ---------- Investigaciones guardadas ----------
+
+  function cargarGuardadas() {
+    var url = "/api/library" + (estado.filtro ? "?coleccion=" + estado.filtro : "");
+    return IA.api(url).then(function (guardadas) {
+      estado.guardadas = guardadas;
+      mostrarLista();
+    }).catch(function (error) { anunciar(error.message, true); });
+  }
+
+  function fecha(texto) {
+    var d = new Date(texto.replace(" ", "T"));
+    return isNaN(d) ? texto : d.toLocaleDateString("es-DO", { day: "numeric", month: "long", year: "numeric" });
+  }
+
+  function casillasColecciones(r, idTitulo) {
+    var grupo = document.createElement("fieldset");
+    var leyenda = document.createElement("legend");
+    leyenda.textContent = "Colecciones de esta investigación";
+    grupo.appendChild(leyenda);
+    if (!estado.colecciones.length) {
+      var p = document.createElement("p");
+      p.textContent = "Aún no tienes colecciones. Crea una arriba, en la sección Colecciones.";
+      grupo.appendChild(p);
+      return grupo;
+    }
+    estado.colecciones.forEach(function (c) {
+      var p = document.createElement("p");
+      var casilla = document.createElement("input");
+      casilla.type = "checkbox";
+      casilla.id = "col-" + r.id + "-" + c.id;
+      casilla.value = c.id;
+      casilla.checked = r.colecciones.indexOf(c.id) !== -1;
+      var etiqueta = document.createElement("label");
+      etiqueta.htmlFor = casilla.id;
+      etiqueta.className = "en-linea";
+      etiqueta.textContent = c.nombre;
+      casilla.addEventListener("change", function () {
+        var elegidas = Array.prototype.filter.call(grupo.querySelectorAll("input"), function (x) { return x.checked; })
+          .map(function (x) { return Number(x.value); });
+        IA.api("/api/library/" + r.id + "/collections", { method: "PUT", datos: { colecciones: elegidas } })
+          .then(function () {
+            r.colecciones = elegidas;
+            anunciar((casilla.checked ? "Agregada a " : "Quitada de ") + "«" + c.nombre + "».");
+            // Actualizamos los números del filtro sin mover el foco.
+            return IA.api("/api/collections").then(function (cols) {
+              estado.colecciones = cols;
+              actualizarFiltro();
+            });
+          })
+          .catch(function (error) {
+            casilla.checked = !casilla.checked;
+            anunciar("No se pudo cambiar la colección. " + error.message, true);
+          });
+      });
+      p.appendChild(casilla);
+      p.appendChild(etiqueta);
+      grupo.appendChild(p);
+    });
+    return grupo;
+  }
+
+  function crearGuardada(r) {
+    var li = document.createElement("li");
+    var articulo = document.createElement("article");
+    var h3 = document.createElement("h3");
+    h3.id = "guardada-" + r.id;
+    if (r.idioma) h3.lang = r.idioma;
+    h3.appendChild(r.enlace ? enlace(r.enlace, r.titulo) : document.createTextNode(r.titulo));
+    articulo.appendChild(h3);
+
+    var autores = r.autores.length ? r.autores.slice(0, 3).join(", ") +
+      (r.autores.length > 3 ? " y " + (r.autores.length - 3) + " más" : "") : "No indicados";
+    articulo.appendChild(dato("Autores", autores));
+    articulo.appendChild(dato("Año", r.anio ? String(r.anio) : "No indicado"));
+    articulo.appendChild(dato("Guardada el", fecha(r.guardada_en)));
+    if (r.enlace_texto_completo) {
+      articulo.appendChild(dato("Texto completo", enlace(r.enlace_texto_completo, "Leer texto completo")));
+    }
+
+    var referencia = document.createElement("p");
+    referencia.className = "referencia";
+    var b = document.createElement("b");
+    b.textContent = "Referencia APA: ";
+    referencia.appendChild(b);
+    referencia.appendChild(IA.referenciaAPA(r.referencia_apa.partes));
+    articulo.appendChild(referencia);
+    if (r.referencia_apa.aviso) {
+      var aviso = document.createElement("p");
+      aviso.className = "aviso";
+      aviso.textContent = "Atención: " + r.referencia_apa.aviso;
+      articulo.appendChild(aviso);
+    }
+
+    articulo.appendChild(casillasColecciones(r, h3.id));
+
+    var acciones = document.createElement("p");
+    var quitar = document.createElement("button");
+    quitar.type = "button";
+    quitar.className = "secundario";
+    quitar.textContent = "Quitar de la biblioteca";
+    quitar.setAttribute("aria-describedby", h3.id);
+    quitar.addEventListener("click", function () {
+      if (!window.confirm("¿Quitar «" + r.titulo + "» de tu biblioteca?")) return;
+      IA.api("/api/library/" + r.id, { method: "DELETE" })
+        .then(function () { return cargarColecciones().then(cargarGuardadas); })
+        .then(function () {
+          titulo.focus();
+          anunciar("Investigación quitada de tu biblioteca.");
+        })
+        .catch(function (error) { anunciar(error.message, true); });
+    });
+    acciones.appendChild(quitar);
+    articulo.appendChild(acciones);
+
+    li.appendChild(articulo);
+    return li;
+  }
+
+  function mostrarLista() {
+    var guardadas = estado.guardadas;
+    lista.textContent = "";
+    var nombre = estado.filtro ? " en «" + nombreColeccion(estado.filtro) + "»" : "";
+    titulo.textContent = "Investigaciones guardadas" + nombre + ": " + numero(guardadas.length);
+    $("vacio").hidden = guardadas.length > 0;
+    guardadas.forEach(function (r) { lista.appendChild(crearGuardada(r)); });
+    mostrarReferencias();
+  }
+
+  // ---------- Referencias APA ----------
+
+  function ordenadas() {
+    return estado.guardadas.map(function (g) { return g.referencia_apa; })
+      .sort(function (a, b) { return a.texto.localeCompare(b.texto, "es", { sensitivity: "base" }); });
+  }
+
+  function mostrarReferencias() {
+    var ul = $("referencias");
+    ul.textContent = "";
+    var refs = ordenadas();
+    refs.forEach(function (ref) {
+      var li = document.createElement("li");
+      li.appendChild(IA.referenciaAPA(ref.partes));
+      ul.appendChild(li);
+    });
+    var hay = refs.length > 0;
+    $("copiar").hidden = !hay;
+    $("descargar-rtf").hidden = !hay;
+    $("descargar-txt").hidden = !hay;
+    if (!hay) {
+      var li = document.createElement("li");
+      li.textContent = "No hay referencias todavía.";
+      ul.appendChild(li);
+    }
+  }
+
+  $("copiar").addEventListener("click", function () {
+    var texto = ordenadas().map(function (r) { return r.texto; }).join("\n\n");
+    navigator.clipboard.writeText(texto)
+      .then(function () { anunciar("Referencias copiadas. Pégalas en tu documento con Control más V."); })
+      .catch(function () { anunciar("No se pudieron copiar. Usa el botón de descarga.", true); });
+  });
+
+  // ---------- Inicio ----------
+  IA.exigirCuenta()
+    .then(cargarColecciones)
+    .then(cargarGuardadas)
+    .catch(function (error) { anunciar(error.message, true); });
+})();
+</script>
+</body>
+</html>

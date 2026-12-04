@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es-DO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar – InvestigIA</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/estilos.css">
+<script src="/static/comun.js"></script>
+</head>
+<body>
+<header>
+  <h1>InvestigIA</h1>
+  <p class="lema">Entrar o crear una cuenta</p>
+  <nav class="principal" aria-label="Principal">
+    <ul>
+      <li><a href="/">Buscar</a></li>
+      <li><a href="/biblioteca">Mi biblioteca</a></li>
+      <li><a href="/asistente">Asistente IA</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main>
+  <p id="ya-dentro" hidden></p>
+
+  <section aria-labelledby="titulo-entrar">
+    <h2 id="titulo-entrar">Entrar</h2>
+    <form id="form-entrar" novalidate>
+      <p>
+        <label for="e-correo">Correo</label>
+        <input type="email" id="e-correo" autocomplete="email" required maxlength="200">
+      </p>
+      <p>
+        <label for="e-clave">Contraseña</label>
+        <input type="password" id="e-clave" autocomplete="current-password" required maxlength="200">
+      </p>
+      <p>
+        <input type="checkbox" id="e-mostrar">
+        <label for="e-mostrar" class="en-linea">Mostrar la contraseña</label>
+      </p>
+      <p><button type="submit" id="boton-entrar">Entrar</button></p>
+    </form>
+  </section>
+
+  <section aria-labelledby="titulo-registro">
+    <h2 id="titulo-registro">Crear una cuenta</h2>
+    <p>Cada cuenta tiene su propia biblioteca, colecciones y análisis. Nadie más puede verlos.</p>
+    <form id="form-registro" novalidate>
+      <p>
+        <label for="r-nombre">Nombre</label>
+        <input type="text" id="r-nombre" autocomplete="name" required maxlength="100">
+      </p>
+      <p>
+        <label for="r-correo">Correo</label>
+        <input type="email" id="r-correo" autocomplete="email" required maxlength="200">
+      </p>
+      <p>
+        <label for="r-clave">Contraseña</label>
+        <input type="password" id="r-clave" autocomplete="new-password" required maxlength="200"
+               aria-describedby="ayuda-clave">
+        <span id="ayuda-clave" class="ayuda">Al menos 8 caracteres. Guárdala bien: por ahora
+          InvestigIA no puede enviarte una contraseña nueva si la olvidas.</span>
+      </p>
+      <p>
+        <input type="checkbox" id="r-mostrar">
+        <label for="r-mostrar" class="en-linea">Mostrar la contraseña</label>
+      </p>
+      <p><button type="submit" id="boton-registro">Crear cuenta</button></p>
+    </form>
+  </section>
+
+  <section aria-label="Configuración">
+    <details>
+      <summary>Configuración</summary>
+      <p>
+        <input type="checkbox" id="contraste">
+        <label for="contraste" style="display:inline;font-weight:normal">Alto contraste</label>
+      </p>
+      <p>
+        <label for="tamano">Tamaño del texto</label>
+        <select id="tamano">
+          <option value="100">Normal (100 %)</option>
+          <option value="150">Grande (150 %)</option>
+          <option value="200">Muy grande (200 %)</option>
+        </select>
+      </p>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <p>Tu contraseña se guarda cifrada y tu biblioteca es privada. Versión 0.8.</p>
+</footer>
+
+<div id="anuncio" aria-live="polite" aria-atomic="true" class="solo-lector"></div>
+<div id="alerta" role="alert" class="solo-lector"></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var anunciar = IA.anunciar;
+
+  // Adónde volver después de entrar. Solo se aceptan páginas de InvestigIA
+  // (que empiecen con una sola /), para que nadie use el enlace para desviarte a otro sitio.
+  function destino() {
+    var volver = new URLSearchParams(window.location.search).get("volver") || "";
+    if (/^\/(?!\/)/.test(volver) && volver !== "/entrar") return volver;
+    return "/biblioteca";
+  }
+
+  function mostrarClave(casilla, campo) {
+    $(casilla).addEventListener("change", function () { $(campo).type = this.checked ? "text" : "password"; });
+  }
+  mostrarClave("e-mostrar", "e-clave");
+  mostrarClave("r-mostrar", "r-clave");
+
+  // Si alguien ya entró, se lo decimos.
+  IA.usuario.then(function (u) {
+    if (!u) return;
+    var aviso = $("ya-dentro");
+    aviso.hidden = false;
+    aviso.textContent = "Ya entraste como " + u.nombre + ". ";
+    var a = document.createElement("a");
+    a.href = destino();
+    a.textContent = "Continuar";
+    aviso.appendChild(a);
+  });
+
+  function enviar(formulario, boton, url, datos, campos) {
+    // Revisamos los campos vacíos antes de enviar.
+    for (var i = 0; i < campos.length; i++) {
+      if (!$(campos[i][0]).value.trim()) {
+        anunciar("Falta " + campos[i][1] + ".", true);
+        $(campos[i][0]).focus();
+        return;
+      }
+    }
+    var b = $(boton);
+    if (b.getAttribute("aria-disabled") === "true") return;
+    b.setAttribute("aria-disabled", "true");
+    anunciar("Un momento…");
+    IA.api(url, { method: "POST", datos: datos() })
+      .then(function (r) {
+        anunciar("Hola, " + r.usuario.nombre + ".");
+        window.location.href = destino();
+      })
+      .catch(function (error) {
+        b.removeAttribute("aria-disabled");
+        anunciar(error.message, true);
+        $(campos[0][0]).focus();
+      });
+  }
+
+  $("form-entrar").addEventListener("submit", function (evento) {
+    evento.preventDefault();
+    enviar("form-entrar", "boton-entrar", "/api/auth/entrar",
+      function () { return { correo: $("e-correo").value, clave: $("e-clave").value }; },
+      [["e-correo", "el correo"], ["e-clave", "la contraseña"]]);
+  });
+
+  $("form-registro").addEventListener("submit", function (evento) {
+    evento.preventDefault();
+    enviar("form-registro", "boton-registro", "/api/auth/registro",
+      function () { return { nombre: $("r-nombre").value, correo: $("r-correo").value, clave: $("r-clave").value }; },
+      [["r-nombre", "el nombre"], ["r-correo", "el correo"], ["r-clave", "la contraseña"]]);
+  });
+})();
+</script>
+</body>
+</html>

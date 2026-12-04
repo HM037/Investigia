@@ -1,0 +1,14 @@
+# Librerias de InvestigIA, con versiones fijas para que una instalacion
+# nueva (por ejemplo, en el servidor de internet) sea igual a la que probamos.
+fastapi[standard]==0.165.1
+uvicorn==0.55.0
+httpx==0.29.0
+python-dotenv==1.2.4
+pydantic==2.14.4
+starlette==1.10.0
+
+# Arreglo (diciembre de 2026): OpenTelemetry 1.46 no es compatible con
+# FastAPI 0.165 y provoca "Internal Server Error". Fijamos la 1.45.3.
+opentelemetry-api==1.45.3
+opentelemetry-sdk==1.45.3
+opentelemetry-exporter-otlp-proto-http==1.45.3

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es-DO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buscador – InvestigIA</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/estilos.css">
+<script src="/static/comun.js"></script>
+</head>
+<body>
+<header>
+  <h1>InvestigIA</h1>
+  <p class="lema">Buscador de investigaciones académicas</p>
+  <nav class="principal" aria-label="Principal">
+    <ul>
+      <li><a href="/" aria-current="page">Buscar</a></li>
+      <li><a href="/biblioteca">Mi biblioteca</a></li>
+      <li><a href="/asistente">Asistente IA</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main>
+  <section aria-labelledby="titulo-buscar">
+    <h2 id="titulo-buscar">Buscar</h2>
+    <form id="formulario" role="search">
+      <label for="consulta">Escribe tu búsqueda</label>
+      <div class="fila">
+        <input type="search" id="consulta" name="q" minlength="2" maxlength="300" required
+               autocomplete="off" aria-describedby="ayuda-consulta">
+        <button type="submit" id="boton-buscar">Buscar</button>
+      </div>
+      <p id="ayuda-consulta" class="ayuda">Puedes usar palabras clave o una pregunta. Ejemplo: alfabetización braille.</p>
+      <fieldset id="grupo-fuentes">
+        <legend>Fuentes donde buscar</legend>
+        <p>
+          <input type="checkbox" id="f-openalex" name="fuentes" value="openalex" checked>
+          <label for="f-openalex" class="en-linea">OpenAlex: todas las áreas del conocimiento</label>
+        </p>
+        <p>
+          <input type="checkbox" id="f-crossref" name="fuentes" value="crossref" checked>
+          <label for="f-crossref" class="en-linea">Crossref: registro oficial de los DOI</label>
+        </p>
+        <p>
+          <input type="checkbox" id="f-eric" name="fuentes" value="eric" checked>
+          <label for="f-eric" class="en-linea">ERIC: investigación educativa, sobre todo en inglés</label>
+        </p>
+        <p>
+          <input type="checkbox" id="f-pubmed" name="fuentes" value="pubmed">
+          <label for="f-pubmed" class="en-linea">PubMed: ciencias de la salud, como baja visión o rehabilitación</label>
+        </p>
+        <p>
+          <input type="checkbox" id="f-semanticscholar" name="fuentes" value="semanticscholar">
+          <label for="f-semanticscholar" class="en-linea">Semantic Scholar: todas las áreas; sin clave suele estar saturado</label>
+        </p>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="seccion-resultados" aria-labelledby="titulo-resultados" hidden>
+    <h2 id="titulo-resultados" tabindex="-1">Resultados</h2>
+    <p id="intro-fuentes">Encontrados en cada fuente:</p>
+    <ul id="estado-fuentes" class="estado-fuentes" aria-labelledby="intro-fuentes"></ul>
+    <ol id="lista" class="resultados"></ol>
+    <nav class="paginas" aria-label="Páginas de resultados">
+      <button type="button" id="anterior">Página anterior</button>
+      <button type="button" id="siguiente">Página siguiente</button>
+    </nav>
+  </section>
+
+  <section aria-label="Configuración">
+    <details>
+      <summary>Configuración</summary>
+      <p>
+        <input type="checkbox" id="contraste">
+        <label for="contraste" style="display:inline;font-weight:normal">Alto contraste</label>
+      </p>
+      <p>
+        <label for="tamano">Tamaño del texto</label>
+        <select id="tamano">
+          <option value="100">Normal (100 %)</option>
+          <option value="150">Grande (150 %)</option>
+          <option value="200">Muy grande (200 %)</option>
+        </select>
+      </p>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <p>Datos de <a href="https://openalex.org">OpenAlex</a>, <a href="https://www.crossref.org">Crossref</a>, <a href="https://eric.ed.gov">ERIC</a>, <a href="https://pubmed.ncbi.nlm.nih.gov">PubMed</a> y <a href="https://www.semanticscholar.org">Semantic Scholar</a>. Cada resultado conserva su fuente, enlace y DOI. Versión 0.8.</p>
+</footer>
+
+<div id="anuncio" aria-live="polite" aria-atomic="true" class="solo-lector"></div>
+<div id="alerta" role="alert" class="solo-lector"></div>
+
+<script>
+(function () {
+  "use strict";
+  var POR_PAGINA = 10;
+  var estado = { consulta: "", pagina: 1, paginas: 0, fuentes: [] };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var formulario = $("formulario"), consulta = $("consulta"), botonBuscar = $("boton-buscar");
+  var seccion = $("seccion-resultados"), titulo = $("titulo-resultados"), lista = $("lista");
+  var anterior = $("anterior"), siguiente = $("siguiente");
+  var estadoFuentes = $("estado-fuentes");
+  var casillas = document.querySelectorAll('input[name="fuentes"]');
+
+  // Funciones compartidas (están en /static/comun.js).
+  var anunciar = IA.anunciar, numero = IA.numero, nombreIdioma = IA.nombreIdioma;
+  var dato = IA.dato, enlace = IA.enlace;
+
+  function textoAutores(autores) {
+    if (!autores.length) return "No indicados";
+    if (autores.length <= 3) return autores.join(", ");
+    var resto = autores.length - 3;
+    return autores.slice(0, 3).join(", ") + " y " + resto + " más";
+  }
+
+  // Botón para guardar un resultado en la biblioteca personal.
+  function botonGuardar(r, idTitulo) {
+    var p = document.createElement("p");
+    var boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "secundario";
+    // aria-describedby hace que el lector diga también el título del trabajo.
+    boton.setAttribute("aria-describedby", idTitulo);
+    function marcarGuardada() {
+      boton.textContent = "Guardada en tu biblioteca";
+      boton.setAttribute("aria-disabled", "true");
+    }
+    if (r.id_biblioteca) marcarGuardada();
+    else boton.textContent = "Guardar en mi biblioteca";
+
+    boton.addEventListener("click", function () {
+      if (boton.getAttribute("aria-disabled") === "true") return;
+      boton.setAttribute("aria-disabled", "true");
+      boton.textContent = "Guardando…";
+      var datos = Object.assign({}, r);
+      delete datos.id_biblioteca;
+      IA.api("/api/library", { method: "POST", datos: datos })
+        .then(function (respuesta) {
+          r.id_biblioteca = respuesta.id;
+          marcarGuardada();
+          anunciar(respuesta.nueva ? "Guardada en tu biblioteca." : "Ya estaba en tu biblioteca.");
+        })
+        .catch(function (error) {
+          boton.removeAttribute("aria-disabled");
+          boton.textContent = "Guardar en mi biblioteca";
+          anunciar(error.estado === 401
+            ? "Para guardar, entra con tu cuenta: usa el enlace «Entrar», arriba en la página."
+            : "No se pudo guardar. " + error.message, true);
+        });
+    });
+    p.appendChild(boton);
+    return p;
+  }
+
+  function crearResultado(r, posicion) {
+    var li = document.createElement("li");
+    var articulo = document.createElement("article");
+    var h3 = document.createElement("h3");
+    h3.id = "resultado-" + posicion;
+    if (r.idioma) h3.lang = r.idioma;
+    h3.appendChild(enlace(r.enlace, r.titulo));
+    articulo.appendChild(h3);
+
+    articulo.appendChild(dato("Autores", textoAutores(r.autores)));
+    articulo.appendChild(dato("Año", r.anio ? String(r.anio) : "No indicado"));
+    if (r.revista) {
+      var rev = document.createElement("span");
+      rev.textContent = r.revista;
+      if (r.idioma) rev.lang = r.idioma;
+      articulo.appendChild(dato("Revista", rev));
+    }
+    var idioma = nombreIdioma(r.idioma);
+    if (idioma) articulo.appendChild(dato("Idioma", idioma));
+    if (r.doi) articulo.appendChild(dato("DOI", enlace(r.doi, r.doi.replace("https://doi.org/", ""))));
+    if (r.citas !== null && r.citas !== undefined) {
+      articulo.appendChild(dato("Citado por", numero(r.citas) + (r.citas === 1 ? " trabajo" : " trabajos")));
+    }
+    if (r.revisado_por_pares !== null && r.revisado_por_pares !== undefined) {
+      articulo.appendChild(dato("Revisado por pares", r.revisado_por_pares ? "Sí" : "No"));
+    }
+    if (r.acceso_abierto && r.enlace_texto_completo) {
+      articulo.appendChild(dato("Acceso abierto", enlace(r.enlace_texto_completo, "Sí, leer texto completo")));
+    } else if (r.acceso_abierto === null || r.acceso_abierto === undefined) {
+      articulo.appendChild(dato("Acceso abierto", "Sin información"));
+    } else {
+      articulo.appendChild(dato("Acceso abierto", r.acceso_abierto ? "Sí" : "No"));
+    }
+    articulo.appendChild(dato("Encontrado en", r.fuentes.join(", ")));
+
+    if (r.resumen) {
+      var detalles = document.createElement("details");
+      var resumenTitulo = document.createElement("summary");
+      resumenTitulo.textContent = "Resumen";
+      var resumen = document.createElement("p");
+      resumen.textContent = r.resumen;
+      if (r.idioma) resumen.lang = r.idioma;
+      detalles.appendChild(resumenTitulo);
+      detalles.appendChild(resumen);
+      articulo.appendChild(detalles);
+    } else {
+      articulo.appendChild(dato("Resumen", "No disponible"));
+    }
+    articulo.appendChild(botonGuardar(r, h3.id));
+    li.appendChild(articulo);
+    return li;
+  }
+
+  function mostrarFuentes(fuentes) {
+    estadoFuentes.textContent = "";
+    var caidas = [];
+    fuentes.forEach(function (f) {
+      var li = document.createElement("li");
+      if (f.error) {
+        li.className = "falla";
+        li.textContent = f.nombre + ": no respondió. " + f.error;
+        caidas.push(f.nombre);
+      } else {
+        li.textContent = f.nombre + ": " + numero(f.total) + (f.total === 1 ? " trabajo" : " trabajos");
+      }
+      estadoFuentes.appendChild(li);
+    });
+    return caidas;
+  }
+
+  function mostrar(datos) {
+    estado.paginas = datos.paginas;
+    lista.textContent = "";
+    seccion.hidden = false;
+    var caidas = mostrarFuentes(datos.fuentes);
+
+    if (!datos.resultados.length) {
+      titulo.textContent = "No se encontraron resultados para «" + estado.consulta + "»";
+      anterior.hidden = true;
+      siguiente.hidden = true;
+    } else {
+      var n = datos.resultados.length;
+      titulo.textContent = "Página " + estado.pagina + " de " + numero(datos.paginas) + ": " + n +
+        (n === 1 ? " resultado" : " resultados") + " sobre «" + estado.consulta + "»";
+      datos.resultados.forEach(function (r, i) { lista.appendChild(crearResultado(r, i)); });
+      anterior.hidden = estado.pagina <= 1;
+      siguiente.hidden = estado.pagina >= datos.paginas;
+      document.title = "Resultados para " + estado.consulta + " – InvestigIA";
+    }
+    $("anuncio").textContent = "";
+    titulo.focus();
+    if (caidas.length) {
+      // Esperamos a que el lector termine de leer el título antes de avisar.
+      setTimeout(function () {
+        var verbo = caidas.length === 1 ? " no respondió." : " no respondieron.";
+        var nombres = caidas.length === 1 ? caidas[0]
+          : caidas.slice(0, -1).join(", ") + " y " + caidas[caidas.length - 1];
+        anunciar("Atención: " + nombres + verbo + " Se muestran resultados de las demás fuentes.");
+      }, 1500);
+    }
+  }
+
+  function buscar() {
+    botonBuscar.disabled = true;
+    anunciar("Buscando…");
+    var url = "/api/search?q=" + encodeURIComponent(estado.consulta) +
+              "&fuentes=" + estado.fuentes.join(",") +
+              "&pagina=" + estado.pagina + "&por_pagina=" + POR_PAGINA;
+    fetch(url)
+      .then(function (respuesta) {
+        return respuesta.json().then(function (cuerpo) {
+          if (!respuesta.ok) {
+            var detalle = typeof cuerpo.detail === "string" ? cuerpo.detail : "La búsqueda no es válida.";
+            throw new Error(detalle);
+          }
+          return cuerpo;
+        });
+      })
+      .then(mostrar)
+      .catch(function (error) {
+        var mensaje = error && error.message && error.message !== "Failed to fetch"
+          ? error.message : "No se pudo conectar con el servidor de InvestigIA.";
+        anunciar("Error: " + mensaje, true);
+      })
+      .then(function () { botonBuscar.disabled = false; });
+  }
+
+  formulario.addEventListener("submit", function (evento) {
+    evento.preventDefault();
+    var texto = consulta.value.trim();
+    if (texto.length < 2) {
+      anunciar("Escribe al menos dos letras para buscar.", true);
+      consulta.focus();
+      return;
+    }
+    var elegidas = [];
+    casillas.forEach(function (c) { if (c.checked) elegidas.push(c.value); });
+    if (!elegidas.length) {
+      anunciar("Marca al menos una fuente donde buscar.", true);
+      casillas[0].focus();
+      return;
+    }
+    estado.consulta = texto;
+    estado.fuentes = elegidas;
+    estado.pagina = 1;
+    buscar();
+  });
+
+  anterior.addEventListener("click", function () { estado.pagina -= 1; buscar(); });
+  siguiente.addEventListener("click", function () { estado.pagina += 1; buscar(); });
+
+})();
+</script>
+</body>
+</html>

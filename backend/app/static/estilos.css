@@ -1,0 +1,71 @@
+/* Estilos compartidos por todas las páginas de InvestigIA */
+:root {
+  --fondo: #ffffff; --texto: #1a1a1a; --suave: #4a4a4a; --enlace: #0b4f9c;
+  --borde: #6b6b6b; --foco: #b35900; --tarjeta: #f5f7fa; --boton: #0b4f9c; --boton-texto: #ffffff;
+}
+html.alto-contraste {
+  --fondo: #000000; --texto: #ffffff; --suave: #ffffff; --enlace: #ffff00;
+  --borde: #ffffff; --foco: #00ffff; --tarjeta: #000000; --boton: #ffff00; --boton-texto: #000000;
+}
+html { font-size: 112.5%; }
+html.texto-150 { font-size: 168.75%; }
+html.texto-200 { font-size: 225%; }
+body { margin: 0; background: var(--fondo); color: var(--texto); font-family: Arial, Helvetica, sans-serif; line-height: 1.5; }
+header, main, footer { max-width: 50rem; margin: 0 auto; padding: 0 1rem; }
+h1 { font-size: 2rem; margin: 1rem 0 0; }
+h2 { font-size: 1.5rem; }
+h3 { font-size: 1.2rem; margin: 0 0 .5rem; }
+a { color: var(--enlace); }
+.lema { margin-top: 0; color: var(--suave); }
+label { display: block; font-weight: bold; margin-bottom: .25rem; }
+.fila { display: flex; flex-wrap: wrap; gap: .5rem; }
+input[type="search"] { flex: 1 1 15rem; font-size: 1rem; padding: .5rem; border: 2px solid var(--borde); background: var(--fondo); color: var(--texto); }
+button, select { font-size: 1rem; padding: .5rem 1rem; border: 2px solid var(--borde); }
+button { background: var(--boton); color: var(--boton-texto); cursor: pointer; }
+select { background: var(--fondo); color: var(--texto); }
+button:disabled { opacity: .6; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.ayuda { color: var(--suave); margin: .25rem 0 0; }
+fieldset { border: 2px solid var(--borde); margin: 1rem 0 0; padding: .5rem 1rem; }
+legend { font-weight: bold; padding: 0 .25rem; }
+fieldset p { margin: .4rem 0; }
+label.en-linea { display: inline; font-weight: normal; }
+input[type="checkbox"], input[type="radio"] { width: 1.2rem; height: 1.2rem; vertical-align: middle; }
+.estado-fuentes { padding-left: 1.25rem; }
+.estado-fuentes .falla { font-weight: bold; }
+ol.resultados { list-style: none; padding: 0; }
+ol.resultados > li { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: .25rem; padding: 1rem; margin-bottom: 1rem; }
+.dato { margin: .25rem 0; }
+.dato b { font-weight: bold; }
+details { margin-top: .5rem; }
+summary { cursor: pointer; font-weight: bold; }
+.paginas { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 2rem; }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+footer { color: var(--suave); border-top: 1px solid var(--borde); margin-top: 2rem; padding-top: 1rem; padding-bottom: 1rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Navegación principal */
+nav.principal ul { list-style: none; display: flex; flex-wrap: wrap; gap: 1.5rem; padding: 0; margin: .5rem 0 0; }
+nav.principal a { font-weight: bold; }
+nav.principal a[aria-current="page"] { text-decoration: none; border-bottom: 3px solid currentColor; }
+/* Botones secundarios y enlaces con aspecto de botón */
+button.secundario, a.boton { display: inline-block; font-size: 1rem; padding: .5rem 1rem; border: 2px solid var(--enlace);
+  background: var(--fondo); color: var(--enlace); text-decoration: none; cursor: pointer; }
+[aria-disabled="true"] { opacity: .75; cursor: default; }
+.acciones { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+/* Referencias APA: sangría francesa, como pide la norma */
+ul.referencias { list-style: none; padding: 0; }
+ul.referencias li { padding-left: 2.5rem; text-indent: -2.5rem; margin-bottom: 1rem; }
+.aviso { font-weight: bold; }
+.referencia { margin: .5rem 0; }
+/* Área de texto (indicación para la IA) */
+textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; padding: .5rem;
+  border: 2px solid var(--borde); background: var(--fondo); color: var(--texto); }
+/* Campos de texto y de clave */
+input[type="text"], input[type="password"], input[type="email"] { display: block; width: 100%; max-width: 40rem; box-sizing: border-box;
+  font-size: 1rem; padding: .5rem; border: 2px solid var(--borde); background: var(--fondo); color: var(--texto); }
+.fila input[type="text"] { flex: 1 1 15rem; width: auto; max-width: none; }
+span.ayuda { display: block; }
+/* Botón con aspecto de enlace (Salir) */
+button.enlace { background: none; border: none; padding: 0; font: inherit; font-weight: bold;
+  color: var(--enlace); text-decoration: underline; cursor: pointer; }

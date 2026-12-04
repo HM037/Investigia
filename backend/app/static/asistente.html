@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="es-DO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asistente IA – InvestigIA</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/estilos.css">
+<script src="/static/comun.js"></script>
+</head>
+<body>
+<header>
+  <h1>InvestigIA</h1>
+  <p class="lema">Asistente de inteligencia artificial</p>
+  <nav class="principal" aria-label="Principal">
+    <ul>
+      <li><a href="/">Buscar</a></li>
+      <li><a href="/biblioteca">Mi biblioteca</a></li>
+      <li><a href="/asistente" aria-current="page">Asistente IA</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main>
+  <section aria-labelledby="titulo-estado">
+    <h2 id="titulo-estado">Estado del asistente</h2>
+    <p id="estado">Comprobando…</p>
+    <p id="privacidad" hidden></p>
+    <p>El asistente trabaja solo con los títulos, autores y resúmenes guardados en tu biblioteca.
+      No lee los textos completos. Separa lo que dicen los documentos de lo que interpreta la IA,
+      y cada punto indica de qué documento sale.</p>
+  </section>
+
+  <section aria-labelledby="titulo-clave">
+    <h2 id="titulo-clave">Tu clave de inteligencia artificial</h2>
+    <p>Cada persona usa su propio servicio de IA: Gemini, Claude o cualquier servicio compatible con
+      la API de OpenAI, como OpenAI, DeepSeek, Mistral, Groq, OpenRouter, o Ollama y LM Studio en tu computadora.
+      La clave se guarda solo en este navegador: InvestigIA la usa en cada análisis y no la guarda en el servidor.</p>
+    <form id="form-clave">
+      <fieldset>
+        <legend>Servicio de IA</legend>
+        <div id="servicios"></div>
+      </fieldset>
+      <div id="opciones-compatible" hidden>
+        <p>
+          <label for="lista-servicios">Servicio</label>
+          <select id="lista-servicios"></select>
+        </p>
+        <p>
+          <label for="url">Dirección de la API</label>
+          <input type="text" id="url" maxlength="300" autocomplete="off" spellcheck="false" inputmode="url"
+                 aria-describedby="ayuda-url">
+          <span id="ayuda-url" class="ayuda">En la mayoría de los servicios termina en /v1.
+            Ejemplo: https://api.openai.com/v1</span>
+        </p>
+      </div>
+      <p>
+        <label for="clave">Clave de API</label>
+        <input type="password" id="clave" maxlength="300" autocomplete="off" spellcheck="false"
+               aria-describedby="ayuda-clave">
+        <span id="ayuda-clave" class="ayuda"></span>
+      </p>
+      <p>
+        <input type="checkbox" id="mostrar-clave">
+        <label for="mostrar-clave" class="en-linea">Mostrar la clave</label>
+      </p>
+      <p>
+        <label for="modelo">Modelo</label>
+        <input type="text" id="modelo" maxlength="80" autocomplete="off" spellcheck="false"
+               aria-describedby="ayuda-modelo">
+        <span id="ayuda-modelo" class="ayuda">Al pulsar «Guardar y probar la clave» aparece la lista de modelos
+          disponibles para elegir.</span>
+      </p>
+      <p id="caja-modelos" hidden>
+        <label for="lista-modelos">Modelos disponibles</label>
+        <select id="lista-modelos"></select>
+      </p>
+      <p>
+        <input type="checkbox" id="recordar" aria-describedby="ayuda-recordar">
+        <label for="recordar" class="en-linea">Recordar la clave en este navegador</label>
+        <span id="ayuda-recordar" class="ayuda">Si no la marcas, la clave se olvida al cerrar el navegador.
+          No la marques en una computadora compartida.</span>
+      </p>
+      <div class="acciones">
+        <button type="submit" id="guardar-clave">Guardar y probar la clave</button>
+        <button type="button" id="borrar-clave" class="secundario">Borrar la clave</button>
+      </div>
+    </form>
+  </section>
+
+  <section aria-labelledby="titulo-nuevo">
+    <h2 id="titulo-nuevo">Nuevo análisis</h2>
+    <form id="form-analisis">
+      <fieldset id="grupo-documentos">
+        <legend>1. Elige las investigaciones (hasta 10)</legend>
+        <p id="sin-documentos" hidden>Tu biblioteca está vacía. Primero guarda investigaciones desde la página
+          <a href="/">Buscar</a>.</p>
+        <div id="documentos"></div>
+      </fieldset>
+
+      <fieldset id="grupo-tareas">
+        <legend>2. ¿Qué quieres que haga la IA?</legend>
+        <div id="tareas"></div>
+      </fieldset>
+
+      <p>
+        <label for="indicacion">3. Indicación adicional (opcional)</label>
+        <textarea id="indicacion" maxlength="500" rows="3" aria-describedby="ayuda-indicacion"></textarea>
+        <span id="ayuda-indicacion" class="ayuda">Por ejemplo: enfócate en estudiantes de primaria con baja visión.</span>
+      </p>
+      <p><button type="submit" id="analizar">Analizar</button></p>
+    </form>
+  </section>
+
+  <section id="seccion-resultado" aria-labelledby="titulo-resultado" hidden>
+    <h2 id="titulo-resultado" tabindex="-1">Resultado del análisis</h2>
+    <div id="resultado"></div>
+  </section>
+
+  <section aria-labelledby="titulo-anteriores">
+    <h2 id="titulo-anteriores">Análisis anteriores</h2>
+    <div id="anteriores"></div>
+  </section>
+
+  <section aria-label="Configuración">
+    <details>
+      <summary>Configuración</summary>
+      <p>
+        <input type="checkbox" id="contraste">
+        <label for="contraste" style="display:inline;font-weight:normal">Alto contraste</label>
+      </p>
+      <p>
+        <label for="tamano">Tamaño del texto</label>
+        <select id="tamano">
+          <option value="100">Normal (100 %)</option>
+          <option value="150">Grande (150 %)</option>
+          <option value="200">Muy grande (200 %)</option>
+        </select>
+      </p>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <p>La IA puede equivocarse. Comprueba siempre la información en los documentos originales. Versión 0.8.</p>
+</footer>
+
+<div id="anuncio" aria-live="polite" aria-atomic="true" class="solo-lector"></div>
+<div id="alerta" role="alert" class="solo-lector"></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var anunciar = IA.anunciar;
+  var estado = { config: null, guardadas: [], credenciales: null, pruebaFallo: false };
+  var boton = $("analizar");
+
+  // ---------- La clave de la persona usuaria ----------
+  // Se guarda en el navegador: localStorage si pidió recordarla (queda aunque cierre
+  // el navegador) o sessionStorage si no (se borra al cerrarlo).
+  var ALMACEN = "investigia-ia";
+
+  function leerCredenciales() {
+    var lugares = [["local", window.localStorage], ["sesion", window.sessionStorage]];
+    for (var i = 0; i < lugares.length; i++) {
+      try {
+        var texto = lugares[i][1].getItem(ALMACEN);
+        if (texto) return { datos: JSON.parse(texto), recordada: lugares[i][0] === "local" };
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  function borrarDelNavegador() {
+    try { localStorage.removeItem(ALMACEN); } catch (e) {}
+    try { sessionStorage.removeItem(ALMACEN); } catch (e) {}
+  }
+
+  function guardarCredenciales(datos, recordar) {
+    borrarDelNavegador();
+    try { (recordar ? localStorage : sessionStorage).setItem(ALMACEN, JSON.stringify(datos)); } catch (e) {}
+    estado.credenciales = datos;  // también en memoria, por si el navegador no permite guardar
+  }
+
+  function servicioElegido() {
+    return (document.querySelector('input[name="servicio"]:checked') || {}).value || "gemini";
+  }
+
+  function compatibleElegido() {
+    var id = $("lista-servicios").value;
+    return estado.config.servicios_compatibles.find(function (c) { return c.id === id; }) || {};
+  }
+
+  // Nombre para mostrar del servicio que tiene guardado la persona.
+  function nombreServicio(cred) {
+    if (cred.proveedor !== "compatible") return estado.config.proveedores[cred.proveedor].nombre;
+    var conocido = estado.config.servicios_compatibles.find(function (c) { return c.id === cred.servicio; });
+    if (conocido && conocido.id !== "otro") return conocido.nombre.replace(" (en esta computadora)", "");
+    try { return new URL(cred.url).hostname; } catch (e) { return "el servicio compatible"; }
+  }
+
+  function mostrarAyudaServicio() {
+    var ayuda = $("ayuda-clave");
+    ayuda.textContent = "";
+    if (servicioElegido() !== "compatible") {
+      var datos = estado.config.proveedores[servicioElegido()];
+      ayuda.appendChild(document.createTextNode("Consigue tu clave de " + datos.nombre + " en "));
+      ayuda.appendChild(IA.enlace(datos.donde, "la página de claves de " + datos.empresa));
+      ayuda.appendChild(document.createTextNode("."));
+      return;
+    }
+    var c = compatibleElegido();
+    if (c.sin_clave) {
+      ayuda.textContent = "Este programa no necesita clave: deja el campo vacío. " +
+        "El programa debe estar abierto en esta computadora.";
+    } else if (c.donde) {
+      ayuda.appendChild(document.createTextNode("Consigue tu clave en "));
+      ayuda.appendChild(IA.enlace(c.donde, "la página de claves de " + c.nombre));
+      ayuda.appendChild(document.createTextNode("."));
+    } else {
+      ayuda.textContent = "Usa la clave que te dio ese servicio. Si no necesita clave, deja el campo vacío.";
+    }
+  }
+
+  // Muestra u oculta los campos propios de los servicios compatibles.
+  function actualizarCamposServicio() {
+    $("opciones-compatible").hidden = servicioElegido() !== "compatible";
+    mostrarAyudaServicio();
+  }
+
+  function llenarListaModelos(modelos, actual) {
+    var lista = $("lista-modelos");
+    lista.textContent = "";
+    var primera = document.createElement("option");
+    primera.value = "";
+    primera.textContent = "Elige un modelo (" + modelos.length + " disponibles)";
+    lista.appendChild(primera);
+    modelos.forEach(function (m) {
+      var opcion = document.createElement("option");
+      opcion.value = m;
+      opcion.textContent = m;
+      lista.appendChild(opcion);
+    });
+    lista.value = modelos.indexOf(actual) !== -1 ? actual : "";
+    $("caja-modelos").hidden = modelos.length === 0;
+  }
+
+  function prepararFormularioClave(config) {
+    var nombres = {
+      gemini: "Gemini (Google)",
+      claude: "Claude (Anthropic)",
+      compatible: "Otro servicio compatible con OpenAI (OpenAI, DeepSeek, Mistral, Groq, OpenRouter, Ollama…)"
+    };
+    var caja = $("servicios");
+    caja.textContent = "";
+    Object.keys(config.proveedores).forEach(function (clave, i) {
+      var p = document.createElement("p");
+      var radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "servicio";
+      radio.id = "servicio-" + clave;
+      radio.value = clave;
+      radio.checked = i === 0;
+      radio.addEventListener("change", function () {
+        // Si el modelo escrito era el sugerido de otro servicio, ponemos el de este.
+        var sugeridos = Object.keys(config.proveedores).map(function (k) { return config.proveedores[k].modelo; });
+        var modelo = $("modelo");
+        if (!modelo.value.trim() || sugeridos.indexOf(modelo.value.trim()) !== -1) {
+          modelo.value = config.proveedores[clave].modelo;
+        }
+        $("caja-modelos").hidden = true;
+        actualizarCamposServicio();
+      });
+      var etiqueta = elemento("label", nombres[clave] || config.proveedores[clave].nombre, "en-linea");
+      etiqueta.htmlFor = radio.id;
+      p.appendChild(radio);
+      p.appendChild(etiqueta);
+      caja.appendChild(p);
+    });
+
+    var selector = $("lista-servicios");
+    config.servicios_compatibles.forEach(function (c) {
+      var opcion = document.createElement("option");
+      opcion.value = c.id;
+      opcion.textContent = c.nombre;
+      selector.appendChild(opcion);
+    });
+    selector.addEventListener("change", function () {
+      var c = compatibleElegido();
+      $("url").value = c.url || "";
+      $("modelo").value = "";
+      $("caja-modelos").hidden = true;
+      mostrarAyudaServicio();
+      if (!c.url) anunciar("Escribe la dirección de la API de ese servicio en el campo siguiente.");
+    });
+    $("url").value = config.servicios_compatibles[0].url;
+
+    $("lista-modelos").addEventListener("change", function () {
+      if (!this.value) return;
+      $("modelo").value = this.value;
+      if (estado.credenciales) {
+        estado.credenciales.modelo = this.value;
+        guardarCredenciales(estado.credenciales, $("recordar").checked);
+        mostrarEstado();
+      }
+      anunciar("Modelo elegido: " + this.value + ".");
+    });
+
+    var guardada = leerCredenciales();
+    if (guardada && (guardada.datos.clave || guardada.datos.url)) {
+      var d = guardada.datos;
+      estado.credenciales = d;
+      var radioGuardado = $("servicio-" + d.proveedor);
+      if (radioGuardado) radioGuardado.checked = true;
+      $("clave").value = d.clave || "";
+      if (d.proveedor === "compatible") {
+        selector.value = d.servicio || "otro";
+        $("url").value = d.url || "";
+      }
+      $("modelo").value = d.modelo || (config.proveedores[d.proveedor] || {}).modelo || "";
+      $("recordar").checked = guardada.recordada;
+    } else {
+      $("modelo").value = config.proveedores[servicioElegido()].modelo;
+    }
+    actualizarCamposServicio();
+  }
+
+  $("mostrar-clave").addEventListener("change", function () {
+    $("clave").type = this.checked ? "text" : "password";
+  });
+
+  $("form-clave").addEventListener("submit", function (evento) {
+    evento.preventDefault();
+    var proveedor = servicioElegido();
+    var datos = {
+      proveedor: proveedor,
+      clave: $("clave").value.trim(),
+      modelo: $("modelo").value.trim()
+    };
+    if (proveedor === "compatible") {
+      datos.url = $("url").value.trim();
+      datos.servicio = $("lista-servicios").value;
+      if (!datos.url) {
+        anunciar("Escribe la dirección de la API del servicio.", true);
+        $("url").focus();
+        return;
+      }
+    } else {
+      datos.modelo = datos.modelo || estado.config.proveedores[proveedor].modelo;
+      if (!datos.clave) {
+        anunciar("Escribe tu clave de API.", true);
+        $("clave").focus();
+        return;
+      }
+    }
+    $("modelo").value = datos.modelo;
+    guardarCredenciales(datos, $("recordar").checked);
+    estado.pruebaFallo = false;
+    mostrarEstado();
+    var botonClave = $("guardar-clave");
+    botonClave.setAttribute("aria-disabled", "true");
+    anunciar("Guardado. Probando la conexión con " + nombreServicio(datos) + "…");
+    IA.api("/api/ai/probar", { method: "POST", datos: datos })
+      .then(function (r) {
+        estado.pruebaFallo = false;
+        llenarListaModelos(r.modelos, datos.modelo);
+        mostrarEstado();
+        if (r.modelo_encontrado) {
+          anunciar("La conexión funciona. " + r.proveedor + " tiene el modelo " + r.modelo + ".");
+        } else if (!r.modelos.length) {
+          anunciar("La conexión funciona, pero el servicio no dio su lista de modelos. Escribe el nombre del modelo.");
+        } else if (!datos.modelo) {
+          anunciar("La conexión funciona. Encontré " + r.modelos.length +
+            " modelos: elige uno en la lista «Modelos disponibles».");
+        } else {
+          anunciar("La conexión funciona, pero el modelo " + datos.modelo + " no está en la lista de " +
+            r.proveedor + ". Elige uno en «Modelos disponibles».", true);
+        }
+      })
+      .catch(function (error) {
+        estado.pruebaFallo = true;
+        mostrarEstado();
+        anunciar("Quedó guardado, pero la prueba falló. " + error.message, true);
+      })
+      .then(function () { botonClave.removeAttribute("aria-disabled"); });
+  });
+
+  $("borrar-clave").addEventListener("click", function () {
+    borrarDelNavegador();
+    estado.credenciales = null;
+    estado.pruebaFallo = false;
+    $("clave").value = "";
+    $("recordar").checked = false;
+    $("caja-modelos").hidden = true;
+    mostrarEstado();
+    anunciar("Clave borrada de este navegador.");
+  });
+
+  // ---------- Utilidades ----------
+
+  function fecha(texto) {
+    var d = new Date(texto.replace(" ", "T"));
+    return isNaN(d) ? texto : d.toLocaleString("es-DO", { day: "numeric", month: "long", year: "numeric",
+      hour: "numeric", minute: "2-digit" });
+  }
+
+  // [1, 3] -> "(Documentos 1 y 3)"
+  function textoFuentes(fuentes) {
+    if (!fuentes || !fuentes.length) return "";
+    if (fuentes.length === 1) return " (Documento " + fuentes[0] + ")";
+    return " (Documentos " + fuentes.slice(0, -1).join(", ") + " y " + fuentes[fuentes.length - 1] + ")";
+  }
+
+  function elemento(etiqueta, texto, clase) {
+    var e = document.createElement(etiqueta);
+    if (texto) e.textContent = texto;
+    if (clase) e.className = clase;
+    return e;
+  }
+
+  function listaPuntos(puntos, conFuentes) {
+    var ul = document.createElement("ul");
+    if (!puntos.length) {
+      ul.appendChild(elemento("li", "Nada en esta sección."));
+      return ul;
+    }
+    puntos.forEach(function (p) {
+      ul.appendChild(elemento("li", conFuentes ? p.texto + textoFuentes(p.fuentes) : p));
+    });
+    return ul;
+  }
+
+  // Muestra un análisis. "nivel" es el nivel de encabezado de sus secciones (3 o 4).
+  function mostrarAnalisis(a, nivel) {
+    var r = a.resultado, h = "h" + nivel;
+    var contenedor = document.createElement("div");
+    contenedor.appendChild(elemento("p", "Tarea: " + (estado.config.tareas[a.tarea] || a.tarea) +
+      ". Hecho con " + r.proveedor + " (" + r.modelo + ") el " + fecha(a.creado_en).replace(/\.$/, "") + "."));
+    if (a.indicacion) contenedor.appendChild(elemento("p", "Indicación: " + a.indicacion));
+
+    contenedor.appendChild(elemento(h, "Síntesis"));
+    contenedor.appendChild(elemento("p", r.respuesta_breve || "La IA no dio una síntesis."));
+
+    contenedor.appendChild(elemento(h, "Lo que dicen los documentos"));
+    contenedor.appendChild(elemento("p", "Información que aparece en los títulos y resúmenes.", "ayuda"));
+    contenedor.appendChild(listaPuntos(r.hallazgos, true));
+
+    contenedor.appendChild(elemento(h, "Interpretaciones de la IA"));
+    contenedor.appendChild(elemento("p", "Análisis de la IA a partir de los documentos. Revísalos con criterio.", "ayuda"));
+    contenedor.appendChild(listaPuntos(r.interpretaciones, true));
+
+    contenedor.appendChild(elemento(h, "Lo que no se pudo verificar"));
+    contenedor.appendChild(listaPuntos(r.no_verificable, false));
+
+    if (r.advertencias && r.advertencias.length) {
+      contenedor.appendChild(elemento(h, "Advertencias"));
+      var ulA = listaPuntos(r.advertencias, false);
+      ulA.className = "aviso";
+      contenedor.appendChild(ulA);
+    }
+
+    contenedor.appendChild(elemento(h, "Documentos analizados"));
+    var ol = document.createElement("ol");
+    a.documentos.forEach(function (d) {
+      var li = document.createElement("li");
+      li.appendChild(IA.referenciaAPA(d.referencia_apa.partes));
+      ol.appendChild(li);
+    });
+    contenedor.appendChild(ol);
+    return contenedor;
+  }
+
+  // ---------- Estado y formulario ----------
+
+  function mostrarEstado() {
+    var config = estado.config, cred = estado.credenciales;
+    var activa = true, servicio = null;
+    if (cred && (cred.clave || cred.url)) {
+      servicio = { nombre: nombreServicio(cred) };
+      if (estado.pruebaFallo) {
+        $("estado").textContent = "Tu configuración de " + servicio.nombre +
+          " está guardada, pero la última prueba falló. Revísala en la sección siguiente.";
+      } else if (!cred.modelo) {
+        activa = false;
+        $("estado").textContent = "Falta elegir un modelo de " + servicio.nombre +
+          ". Pulsa «Guardar y probar la clave» y elige uno en «Modelos disponibles».";
+      } else {
+        $("estado").textContent = "Activado con " + servicio.nombre + ", modelo " + cred.modelo + ".";
+      }
+    } else if (config.servidor_tiene_clave) {
+      servicio = { nombre: config.proveedor_servidor, empresa: config.proveedor_servidor };
+      $("estado").textContent = "Activado con la clave del servidor: " + config.proveedor_servidor +
+        ", modelo " + config.modelo_servidor + ". También puedes usar tu propia clave.";
+    } else {
+      activa = false;
+      $("estado").textContent = "Desactivado. Escribe tu clave en la sección «Tu clave de inteligencia artificial». " +
+        "Mientras tanto, el resto de InvestigIA funciona con normalidad.";
+    }
+    $("privacidad").hidden = !activa;
+    if (activa) {
+      $("privacidad").textContent = "Al analizar, InvestigIA envía a " + servicio.nombre +
+        " los títulos, autores y resúmenes de las investigaciones que elijas. No envía nada más.";
+      boton.removeAttribute("aria-disabled");
+    } else {
+      boton.setAttribute("aria-disabled", "true");
+    }
+  }
+
+  function prepararTareas(config) {
+    var tareas = $("tareas");
+    tareas.textContent = "";
+    Object.keys(config.tareas).forEach(function (clave, i) {
+      var p = document.createElement("p");
+      var radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "tarea";
+      radio.id = "tarea-" + clave;
+      radio.value = clave;
+      radio.checked = i === 0;
+      var etiqueta = elemento("label", config.tareas[clave], "en-linea");
+      etiqueta.htmlFor = radio.id;
+      p.appendChild(radio);
+      p.appendChild(etiqueta);
+      tareas.appendChild(p);
+    });
+  }
+
+  function mostrarDocumentos(guardadas) {
+    estado.guardadas = guardadas;
+    var caja = $("documentos");
+    caja.textContent = "";
+    $("sin-documentos").hidden = guardadas.length > 0;
+    guardadas.forEach(function (g) {
+      var p = document.createElement("p");
+      var casilla = document.createElement("input");
+      casilla.type = "checkbox";
+      casilla.id = "doc-" + g.id;
+      casilla.value = g.id;
+      casilla.addEventListener("change", function () {
+        var marcadas = caja.querySelectorAll("input:checked").length;
+        if (marcadas > estado.config.maximo_documentos) {
+          casilla.checked = false;
+          anunciar("Puedes elegir hasta " + estado.config.maximo_documentos + " investigaciones.", true);
+        }
+      });
+      var etiqueta = elemento("label", g.titulo + (g.anio ? " (" + g.anio + ")" : ""), "en-linea");
+      etiqueta.htmlFor = casilla.id;
+      if (g.idioma) etiqueta.lang = g.idioma;
+      p.appendChild(casilla);
+      p.appendChild(etiqueta);
+      caja.appendChild(p);
+    });
+  }
+
+  $("form-analisis").addEventListener("submit", function (evento) {
+    evento.preventDefault();
+    if (boton.getAttribute("aria-disabled") === "true") {
+      anunciar(boton.textContent === "Analizar"
+        ? "El asistente está desactivado. Escribe tu clave en la sección «Tu clave de inteligencia artificial»."
+        : "Espera a que termine el análisis en curso.", true);
+      return;
+    }
+    var ids = Array.prototype.map.call($("documentos").querySelectorAll("input:checked"),
+      function (c) { return Number(c.value); });
+    var tarea = (document.querySelector('input[name="tarea"]:checked') || {}).value;
+    if (!ids.length) {
+      anunciar("Elige al menos una investigación.", true);
+      var primera = $("documentos").querySelector("input");
+      if (primera) primera.focus();
+      return;
+    }
+    if (tarea === "comparar" && ids.length < 2) {
+      anunciar("Para comparar, elige al menos dos investigaciones.", true);
+      return;
+    }
+
+    boton.setAttribute("aria-disabled", "true");
+    boton.textContent = "Analizando…";
+    anunciar("Analizando " + ids.length + (ids.length === 1 ? " investigación" : " investigaciones") +
+      ". Puede tardar hasta un minuto.");
+
+    var pedido = { ids: ids, tarea: tarea, indicacion: $("indicacion").value };
+    var cred = estado.credenciales;
+    if (cred && (cred.clave || cred.url)) {
+      pedido.proveedor = cred.proveedor;
+      pedido.clave = cred.clave;
+      pedido.modelo = cred.modelo;
+      if (cred.proveedor === "compatible") {
+        pedido.url = cred.url;
+        pedido.servicio = cred.servicio;
+      }
+    }
+    IA.api("/api/ai/analyze", { method: "POST", datos: pedido })
+      .then(function (analisis) {
+        var caja = $("resultado");
+        caja.textContent = "";
+        caja.appendChild(mostrarAnalisis(analisis, 3));
+        $("seccion-resultado").hidden = false;
+        $("titulo-resultado").focus();
+        cargarAnteriores();
+      })
+      .catch(function (error) { anunciar("No se pudo analizar. " + error.message, true); })
+      .then(function () {
+        boton.textContent = "Analizar";
+        mostrarEstado();
+      });
+  });
+
+  // ---------- Análisis anteriores ----------
+
+  function cargarAnteriores() {
+    return IA.api("/api/ai/analyses").then(function (lista) {
+      var caja = $("anteriores");
+      caja.textContent = "";
+      if (!lista.length) {
+        caja.appendChild(elemento("p", "Todavía no hay análisis."));
+        return;
+      }
+      lista.forEach(function (a) {
+        var detalles = document.createElement("details");
+        var resumen = document.createElement("summary");
+        resumen.textContent = (estado.config.tareas[a.tarea] || a.tarea) + ", " + fecha(a.creado_en) + ", " +
+          a.documentos.length + (a.documentos.length === 1 ? " documento" : " documentos");
+        detalles.appendChild(resumen);
+        detalles.appendChild(mostrarAnalisis(a, 3));
+        var borrar = elemento("button", "Borrar este análisis", "secundario");
+        borrar.type = "button";
+        borrar.addEventListener("click", function () {
+          if (!window.confirm("¿Borrar este análisis?")) return;
+          IA.api("/api/ai/analyses/" + a.id, { method: "DELETE" })
+            .then(cargarAnteriores)
+            .then(function () {
+              $("titulo-anteriores").setAttribute("tabindex", "-1");
+              $("titulo-anteriores").focus();
+              anunciar("Análisis borrado.");
+            })
+            .catch(function (error) { anunciar(error.message, true); });
+        });
+        var p = document.createElement("p");
+        p.appendChild(borrar);
+        detalles.appendChild(p);
+        caja.appendChild(detalles);
+      });
+    });
+  }
+
+  // ---------- Inicio ----------
+  IA.exigirCuenta()
+    .then(function () { return IA.api("/api/ai/estado"); })
+    .then(function (config) {
+      estado.config = config;
+      prepararFormularioClave(config);
+      prepararTareas(config);
+      mostrarEstado();
+    })
+    .then(function () { return IA.api("/api/library"); })
+    .then(mostrarDocumentos)
+    .then(cargarAnteriores)
+    .catch(function (error) { anunciar(error.message, true); });
+})();
+</script>
+</body>
+</html>
